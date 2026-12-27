@@ -78,10 +78,13 @@ class Extras implements Listener {
             }
             case "bounty" -> openBounty(p);
             case "rgg" -> {
-                p.getInventory().addItem(pl.custom("wand"));
-                p.sendMessage("§eЛКМ точка 1, ПКМ точка 2, потом /rg claim <имя>");
+                pl.give(p, pl.custom("privat"));
+                p.sendMessage("§eПоставь блок привата в центре базы");
             }
-            case "rg" -> region(p, sub, a);
+            case "rg" -> {
+                if (sub.equals("block") && regionAt(p.getLocation()) == null) pl.give(p, pl.custom("privat"));
+                else region(p, sub, a);
+            }
             case "pvpzone" -> pvpZone(p, sub, a, admin);
             case "setcase" -> {
                 if (!admin) { p.sendMessage("§cТолько для админа"); return true; }
@@ -125,25 +128,6 @@ class Extras implements Listener {
     // PvP-зоны (на всю высоту)
     private void pvpZone(Player p, String sub, String[] a, boolean admin) {
         if (!admin) { p.sendMessage("§cТолько для админа"); return; }
-        if (sub.equals("info")) {
-            String rg = a.length > 1 ? a[1].toLowerCase() : regionAt(p.getLocation());
-            var s = rg == null ? null : pl.data.getConfigurationSection("rg." + rg);
-            if (s == null) { p.sendMessage("§cВстань в регион или напиши /rg info <имя>"); return; }
-            World world = Bukkit.getWorld(s.getString("world"));
-            int low = world == null ? -64 : world.getMinHeight(), high = world == null ? 319 : world.getMaxHeight() - 1;
-            UUID ownerId = UUID.fromString(s.getString("owner"));
-            List<String> members = s.getStringList("members").stream()
-                .map(m -> Bukkit.getOfflinePlayer(UUID.fromString(m)).getName()).toList();
-            p.sendMessage("§e------------ §fRegion Info §e------------");
-            p.sendMessage("§9Region: §e" + rg + " §7(type=cuboid, priority=0)");
-            p.sendMessage("§9Flags: §c(none)");
-            row(p, "§9Owners: §e" + Bukkit.getOfflinePlayer(ownerId).getName(), rg);
-            row(p, "§9Members: " + (members.isEmpty() ? "§c(none)" : "§e" + String.join(", ", members)), rg);
-            p.sendMessage("§9Size: §e" + (s.getInt("x2") - s.getInt("x1") + 1) + " x " + (s.getInt("z2") - s.getInt("z1") + 1) + " (на всю высоту)");
-            p.sendMessage("§9Bounds: §e(" + s.getInt("x1") + ", " + low + ", " + s.getInt("z1") + ") -> ("
-                + s.getInt("x2") + ", " + high + ", " + s.getInt("z2") + ")");
-            return;
-        }
         String id = a.length > 1 ? a[1].toLowerCase() : "";
         boolean named = id.matches("[a-zа-я0-9_]{1,16}");
         if (sub.isEmpty()) {
@@ -211,51 +195,155 @@ class Extras implements Listener {
         var line = new net.md_5.bungee.api.chat.TextComponent(net.md_5.bungee.api.chat.TextComponent.fromLegacyText(text));
         var add = new net.md_5.bungee.api.chat.TextComponent(" [Add]");
         add.setColor(net.md_5.bungee.api.ChatColor.GREEN);
-        add.setClickEvent(new net.md_5.bungee.api.chat.ClickEvent(net.md_5.bungee.api.chat.ClickEvent.Action.SUGGEST_COMMAND, "/rg add " + rg + " "));
+        add.setClickEvent(new net.md_5.bungee.api.chat.ClickEvent(net.md_5.bungee.api.chat.ClickEvent.Action.SUGGEST_COMMAND, "/rg add "));
         p.spigot().sendMessage(line, add);
     }
     private void region(Player p, String sub, String[] a) {
-        String me = p.getUniqueId().toString();
-        List<String> mine = keys("rg").stream().filter(i -> me.equals(pl.data.getString("rg." + i + ".owner"))).toList();
-        if (sub.equals("list")) { p.sendMessage("§eТвои регионы: " + mine); return; }
-        String id = a.length > 1 ? a[1].toLowerCase() : "";
-        if (!id.matches("[a-zа-я0-9_]{1,16}")) { p.sendMessage("§c/rg claim|delete <имя>, /rg add <имя> <ник>, /rg list, /rg info"); return; }
-        if (sub.equals("delete") && mine.contains(id)) { set("rg." + id, null); p.sendMessage("§aУдалён"); }
-        else if (sub.equals("add") && mine.contains(id) && a.length > 2 && Bukkit.getPlayerExact(a[2]) != null) {
-            List<String> m = pl.data.getStringList("rg." + id + ".members");
-            m.add(Bukkit.getPlayerExact(a[2]).getUniqueId().toString());
-            set("rg." + id + ".members", m);
-            p.sendMessage("§aДобавлен");
-        } else if (sub.equals("claim")) {
-            Location l1 = pos1.get(p.getUniqueId()), l2 = pos2.get(p.getUniqueId());
-            if (l1 == null || l2 == null || l1.getWorld() != l2.getWorld()) { p.sendMessage("§cВыдели две точки: /rgg"); return; }
-            if (pl.data.contains("rg." + id)) { p.sendMessage("§cИмя занято"); return; }
-            if (mine.size() >= Ranks.REGIONS[pl.rank(p)]) { p.sendMessage("§cЛимит регионов: " + Ranks.REGIONS[pl.rank(p)]); return; }
-            int x1 = Math.min(l1.getBlockX(), l2.getBlockX()), x2 = Math.max(l1.getBlockX(), l2.getBlockX());
-            int y1 = Math.min(l1.getBlockY(), l2.getBlockY()), y2 = Math.max(l1.getBlockY(), l2.getBlockY());
-            int z1 = Math.min(l1.getBlockZ(), l2.getBlockZ()), z2 = Math.max(l1.getBlockZ(), l2.getBlockZ());
-            long dx = x2 - x1 + 1L, dz = z2 - z1 + 1L;
-            if (dx > 300 || dz > 300 || dx * dz * (y2 - y1 + 1) > 500_000) { p.sendMessage("§cСлишком большое выделение"); return; }
-            for (String other : keys("rg")) {
-                var s = pl.data.getConfigurationSection("rg." + other);
-                if (s.getString("world").equals(l1.getWorld().getName()) && x1 <= s.getInt("x2") && x2 >= s.getInt("x1") && z1 <= s.getInt("z2") && z2 >= s.getInt("z1")) {
-                    p.sendMessage("§cПересекается с чужим или твоим регионом"); return;
-                }
-            }
-            int blocks = 0, max = blockLimit(p);
-            for (int x = x1; x <= x2; x++) for (int y = y1; y <= y2; y++) for (int z = z1; z <= z2; z++)
-                if (!l1.getWorld().getBlockAt(x, y, z).getType().isAir()) blocks++;
-            if (blocks > max) { p.sendMessage("§cБлоков " + blocks + ", твой лимит " + max); return; }
-            String k = "rg." + id + ".";
-            pl.data.set(k + "owner", me);
-            pl.data.set(k + "world", l1.getWorld().getName());
-            pl.data.set(k + "x1", x1); pl.data.set(k + "x2", x2);
-            pl.data.set(k + "y1", y1); pl.data.set(k + "y2", y2);
-            pl.data.set(k + "z1", z1); pl.data.set(k + "z2", z2);
-            pl.save();
-            p.sendMessage("§aРегион создан: " + blocks + "/" + max);
-        } else p.sendMessage("§cНет такого твоего региона или игрока");
+        String me = p.getUniqueId().toString(), here = regionAt(p.getLocation());
+        if (sub.equals("list")) {
+            for (String id : keys("rg"))
+                if (me.equals(pl.data.getString("rg." + id + ".owner")))
+                    p.sendMessage("§e" + id + " §7x=" + pl.data.getInt("rg." + id + ".x1") + " z=" + pl.data.getInt("rg." + id + ".z1"));
+            return;
+        }
+        if (sub.equals("info")) {
+            String rg = a.length > 1 ? a[1].toLowerCase() : regionAt(p.getLocation());
+            var s = rg == null ? null : pl.data.getConfigurationSection("rg." + rg);
+            if (s == null) { p.sendMessage("§cВстань в регион или напиши /rg info <имя>"); return; }
+            World world = Bukkit.getWorld(s.getString("world"));
+            int low = world == null ? -64 : world.getMinHeight(), high = world == null ? 319 : world.getMaxHeight() - 1;
+            UUID ownerId = UUID.fromString(s.getString("owner"));
+            List<String> members = s.getStringList("members").stream()
+                .map(m -> Bukkit.getOfflinePlayer(UUID.fromString(m)).getName()).toList();
+            p.sendMessage("§e------------ §fRegion Info §e------------");
+            p.sendMessage("§9Region: §e" + rg + " §7(type=cuboid, priority=0)");
+            p.sendMessage("§9Flags: §c(none)");
+            row(p, "§9Owners: §e" + Bukkit.getOfflinePlayer(ownerId).getName(), rg);
+            row(p, "§9Members: " + (members.isEmpty() ? "§c(none)" : "§e" + String.join(", ", members)), rg);
+            p.sendMessage("§9Size: §e" + (s.getInt("x2") - s.getInt("x1") + 1) + " x " + (s.getInt("z2") - s.getInt("z1") + 1) + " (на всю высоту)");
+            p.sendMessage("§9Bounds: §e(" + s.getInt("x1") + ", " + low + ", " + s.getInt("z1") + ") -> ("
+                + s.getInt("x2") + ", " + high + ", " + s.getInt("z2") + ")");
+            return;
+        }
+        if (here == null) { p.sendMessage("§eПриват: /rg block, поставь блок. В привате: /rg, /rg add|remove <ник>, /rg show, /rg info, /rg list"); return; }
+        if (sub.equals("block")) { p.sendMessage("§cТы уже внутри привата"); return; }
+        boolean owner = me.equals(pl.data.getString("rg." + here + ".owner")) || p.hasPermission("skyforge.admin");
+        if (sub.equals("show")) borders(p, here);
+        else if ((sub.equals("add") || sub.equals("remove")) && owner && a.length > 1) {
+            OfflinePlayer t = Bukkit.getOfflinePlayer(a[a.length - 1]);
+            List<String> m = pl.data.getStringList("rg." + here + ".members");
+            m.remove(t.getUniqueId().toString());
+            if (sub.equals("add")) m.add(t.getUniqueId().toString());
+            set("rg." + here + ".members", m);
+            p.sendMessage(sub.equals("add") ? "§aДобавлен" : "§aУдалён из привата");
+        } else if (sub.equals("delete") && owner) { set("rg." + here, null); p.sendMessage("§aПриват удалён"); }
+        else if (sub.isEmpty()) menu(p, here);
+        else p.sendMessage("§cЭто может только хозяин привата");
     }
+    private void menu(Player p, String rg) {
+        var m = new SkyForge.Menu("rg", "Приват " + rg);
+        m.ids.put(-1, rg);
+        var s = pl.data.getConfigurationSection("rg." + rg);
+        m.inv.setItem(11, button(Material.MAP, "§6Информация",
+            "§fХозяин: §e" + Bukkit.getOfflinePlayer(UUID.fromString(s.getString("owner"))).getName(),
+            "§fРазмер: §e" + (s.getInt("x2") - s.getInt("x1") + 1) + " x " + (s.getInt("z2") - s.getInt("z1") + 1)));
+        m.inv.setItem(15, button(Material.GLOWSTONE_DUST, "§aПоказать границы"));
+        int slot = 27;
+        for (String id : s.getStringList("members")) {
+            if (slot >= 54) break;
+            m.ids.put(slot, id);
+            m.inv.setItem(slot++, button(Material.PLAYER_HEAD, "§b" + Bukkit.getOfflinePlayer(UUID.fromString(id)).getName(), "§cНажми, чтобы убрать"));
+        }
+        p.openInventory(m.inv);
+    }
+    private ItemStack button(Material type, String name, String... lore) {
+        ItemStack i = new ItemStack(type);
+        var meta = i.getItemMeta();
+        meta.setDisplayName(name);
+        meta.setLore(List.of(lore));
+        i.setItemMeta(meta);
+        return i;
+    }
+    @EventHandler public void rgClick(InventoryClickEvent e) {
+        if (!(e.getInventory().getHolder() instanceof SkyForge.Menu m) || !m.type.equals("rg")) return;
+        e.setCancelled(true);
+        Player p = (Player) e.getWhoClicked();
+        String rg = m.ids.get(-1), member = m.ids.get(e.getRawSlot());
+        if (!pl.data.contains("rg." + rg)) return;
+        if (e.getRawSlot() == 15) borders(p, rg);
+        else if (member != null && (p.hasPermission("skyforge.admin") || p.getUniqueId().toString().equals(pl.data.getString("rg." + rg + ".owner")))) {
+            List<String> list = pl.data.getStringList("rg." + rg + ".members");
+            list.remove(member);
+            set("rg." + rg + ".members", list);
+            Bukkit.getScheduler().runTask(pl, () -> menu(p, rg));
+        }
+    }
+    private void borders(Player p, String rg) {
+        var s = pl.data.getConfigurationSection("rg." + rg);
+        int x1 = s.getInt("x1"), x2 = s.getInt("x2") + 1, z1 = s.getInt("z1"), z2 = s.getInt("z2") + 1;
+        for (int t = 0; t < 10; t++) Bukkit.getScheduler().runTaskLater(pl, () -> {
+            double y = p.getLocation().getY() + 1;
+            for (int x = x1; x <= x2; x += 2) { p.spawnParticle(Particle.HAPPY_VILLAGER, x, y, z1, 1); p.spawnParticle(Particle.HAPPY_VILLAGER, x, y, z2, 1); }
+            for (int z = z1; z <= z2; z += 2) { p.spawnParticle(Particle.HAPPY_VILLAGER, x1, y, z, 1); p.spawnParticle(Particle.HAPPY_VILLAGER, x2, y, z, 1); }
+        }, t * 20L);
+    }
+    // Блок привата
+    String privatAt(Block b) {
+        for (String id : keys("rg")) {
+            String k = "rg." + id + ".";
+            if (b.getWorld().getName().equals(pl.data.getString(k + "world")) && pl.data.contains(k + "by")
+                && b.getX() == pl.data.getInt(k + "bx") && b.getY() == pl.data.getInt(k + "by") && b.getZ() == pl.data.getInt(k + "bz")) return id;
+        }
+        return null;
+    }
+    @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGH) public void placePrivat(BlockPlaceEvent e) {
+        if (!pl.idOf(e.getItemInHand()).equals("privat")) return;
+        Player p = e.getPlayer();
+        Block b = e.getBlock();
+        String me = p.getUniqueId().toString();
+        long count = keys("rg").stream().filter(id -> me.equals(pl.data.getString("rg." + id + ".owner"))).count();
+        if (count >= Ranks.REGIONS[pl.rank(p)]) { e.setCancelled(true); p.sendMessage("§cЛимит приватов: " + Ranks.REGIONS[pl.rank(p)]); return; }
+        int side = (int) Math.sqrt(blockLimit(p));
+        int x1 = b.getX() - side / 2, z1 = b.getZ() - side / 2, x2 = x1 + side - 1, z2 = z1 + side - 1;
+        for (String other : keys("rg")) {
+            var s = pl.data.getConfigurationSection("rg." + other);
+            if (s.getString("world").equals(b.getWorld().getName()) && x1 <= s.getInt("x2") && x2 >= s.getInt("x1") && z1 <= s.getInt("z2") && z2 >= s.getInt("z1")) {
+                e.setCancelled(true);
+                p.sendMessage("§cРядом другой приват, отойди дальше");
+                return;
+            }
+        }
+        int number = pl.data.getInt("rgcount") + 1;
+        pl.data.set("rgcount", number);
+        String k = "rg.p" + number + ".";
+        pl.data.set(k + "owner", me);
+        pl.data.set(k + "world", b.getWorld().getName());
+        pl.data.set(k + "x1", x1); pl.data.set(k + "x2", x2);
+        pl.data.set(k + "z1", z1); pl.data.set(k + "z2", z2);
+        pl.data.set(k + "bx", b.getX()); pl.data.set(k + "by", b.getY()); pl.data.set(k + "bz", b.getZ());
+        pl.save();
+        p.sendMessage("§aПриват p" + number + " создан: " + side + " x " + side);
+        borders(p, "p" + number);
+    }
+    @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGH) public void breakPrivat(BlockBreakEvent e) {
+        String id = privatAt(e.getBlock());
+        if (id == null) return;
+        Player p = e.getPlayer();
+        if (!p.hasPermission("skyforge.admin") && !p.getUniqueId().toString().equals(pl.data.getString("rg." + id + ".owner"))) {
+            e.setCancelled(true);
+            return;
+        }
+        set("rg." + id, null);
+        e.setDropItems(false);
+        pl.give(p, pl.custom("privat"));
+        p.sendMessage("§eПриват удалён, блок вернулся");
+    }
+    @EventHandler public void openPrivat(PlayerInteractEvent e) {
+        if (e.getAction() != Action.RIGHT_CLICK_BLOCK || e.getHand() != EquipmentSlot.HAND || e.getPlayer().isSneaking()) return;
+        String id = privatAt(e.getClickedBlock());
+        if (id != null && canBuild(e.getPlayer(), e.getClickedBlock())) { e.setCancelled(true); menu(e.getPlayer(), id); }
+    }
+
     @EventHandler(priority = EventPriority.LOW) public void onBreak(BlockBreakEvent e) {
         if (isCase(e.getBlock()) || !canBuild(e.getPlayer(), e.getBlock())) e.setCancelled(true);
     }

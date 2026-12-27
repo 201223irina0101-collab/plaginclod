@@ -309,7 +309,7 @@ public class SkyForge extends JavaPlugin implements Listener {
         boolean alongX = Math.abs(p.getLocation().getDirection().getX()) > Math.abs(p.getLocation().getDirection().getZ());
         for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
             Block x = e.getBlock().getRelative(flat || !alongX ? a : 0, flat ? 0 : b, flat ? b : alongX ? a : 0);
-            if (!x.equals(e.getBlock()) && extras.canBuild(p, x) && !extras.isCase(x) && x.getType().getHardness() >= 0 && x.isPreferredTool(tool)) x.breakNaturally(tool);
+            if (!x.equals(e.getBlock()) && extras.canBuild(p, x) && !extras.isCase(x) && extras.privatAt(x) == null && x.getType().getHardness() >= 0 && x.isPreferredTool(tool)) x.breakNaturally(tool);
         }
     }
 

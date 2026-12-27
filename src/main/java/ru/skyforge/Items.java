@@ -74,6 +74,7 @@ class Items implements Listener {
                 ench(i, Enchantment.POWER, 10, Enchantment.FLAME, 1, Enchantment.PUNCH, 2, Enchantment.INFINITY, 1,
                     Enchantment.UNBREAKING, 5, Enchantment.MENDING, 1);
             }
+            case "privat" -> i = base(id, Material.LODESTONE, "§a§lБлок привата", "§7Поставь в центре базы");
             case "immortal" -> {
                 i = base(id, Material.NETHER_STAR, "§dШар бессмертия", "§7В левой руке: +10 HP, +3 брони, +2 урона", "§7Авто-тотем: 3 раза");
                 ItemMeta m = i.getItemMeta();
