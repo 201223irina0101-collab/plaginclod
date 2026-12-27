@@ -78,8 +78,8 @@ class Extras implements Listener {
             }
             case "bounty" -> openBounty(p);
             case "rgg" -> {
-                pl.give(p, pl.custom("privat"));
-                p.sendMessage("§eПоставь блок привата в центре базы");
+                pl.give(p, pl.custom("wand"));
+                p.sendMessage("§eЛКМ точка 1, ПКМ точка 2, потом /rg claim <имя>");
             }
             case "rg" -> {
                 if (sub.equals("block") && regionAt(p.getLocation()) == null) pl.give(p, pl.custom("privat"));
@@ -225,7 +225,14 @@ class Extras implements Listener {
                 + s.getInt("x2") + ", " + high + ", " + s.getInt("z2") + ")");
             return;
         }
-        if (here == null) { p.sendMessage("§eПриват: /rg block, поставь блок. В привате: /rg, /rg add|remove <ник>, /rg show, /rg info, /rg list"); return; }
+        String name = a.length > 1 ? a[1].toLowerCase() : "";
+        if (sub.equals("claim")) { claim(p, name); return; }
+        if (sub.equals("delete") && !name.isEmpty()) {
+            if (me.equals(pl.data.getString("rg." + name + ".owner"))) { set("rg." + name, null); p.sendMessage("§aПриват удалён"); }
+            else p.sendMessage("§cНет такого твоего привата");
+            return;
+        }
+        if (here == null) { p.sendMessage("§eПриват: /rgg, две точки, /rg claim <имя>. Или /rg block. В привате: /rg, /rg add|remove <ник>, /rg show, /rg info, /rg list"); return; }
         if (sub.equals("block")) { p.sendMessage("§cТы уже внутри привата"); return; }
         boolean owner = me.equals(pl.data.getString("rg." + here + ".owner")) || p.hasPermission("skyforge.admin");
         if (sub.equals("show")) borders(p, here);
@@ -239,6 +246,39 @@ class Extras implements Listener {
         } else if (sub.equals("delete") && owner) { set("rg." + here, null); p.sendMessage("§aПриват удалён"); }
         else if (sub.isEmpty()) menu(p, here);
         else p.sendMessage("§cЭто может только хозяин привата");
+    }
+    private void claim(Player p, String id) {
+        String me = p.getUniqueId().toString();
+        Location l1 = pos1.get(p.getUniqueId()), l2 = pos2.get(p.getUniqueId());
+        if (!id.matches("[a-zа-я0-9_]{1,16}")) { p.sendMessage("§c/rg claim <имя>"); return; }
+        if (l1 == null || l2 == null || l1.getWorld() != l2.getWorld()) { p.sendMessage("§cВыдели две точки лопатой: /rgg"); return; }
+        if (pl.data.contains("rg." + id)) { p.sendMessage("§cИмя занято"); return; }
+        long count = keys("rg").stream().filter(i -> me.equals(pl.data.getString("rg." + i + ".owner"))).count();
+        if (count >= Ranks.REGIONS[pl.rank(p)]) { p.sendMessage("§cЛимит приватов: " + Ranks.REGIONS[pl.rank(p)]); return; }
+        int x1 = Math.min(l1.getBlockX(), l2.getBlockX()), x2 = Math.max(l1.getBlockX(), l2.getBlockX());
+        int y1 = Math.min(l1.getBlockY(), l2.getBlockY()), y2 = Math.max(l1.getBlockY(), l2.getBlockY());
+        int z1 = Math.min(l1.getBlockZ(), l2.getBlockZ()), z2 = Math.max(l1.getBlockZ(), l2.getBlockZ());
+        long dx = x2 - x1 + 1L, dz = z2 - z1 + 1L;
+        if (dx > 400 || dz > 400 || dx * dz * (y2 - y1 + 1) > 500_000) { p.sendMessage("§cСлишком большое выделение"); return; }
+        for (String other : keys("rg")) {
+            var s = pl.data.getConfigurationSection("rg." + other);
+            if (s.getString("world").equals(l1.getWorld().getName()) && x1 <= s.getInt("x2") && x2 >= s.getInt("x1") && z1 <= s.getInt("z2") && z2 >= s.getInt("z1")) {
+                p.sendMessage("§cПересекается с другим приватом");
+                return;
+            }
+        }
+        int blocks = 0, max = blockLimit(p);
+        for (int x = x1; x <= x2; x++) for (int y = y1; y <= y2; y++) for (int z = z1; z <= z2; z++)
+            if (!l1.getWorld().getBlockAt(x, y, z).getType().isAir()) blocks++;
+        if (blocks > max) { p.sendMessage("§cБлоков " + blocks + ", твой лимит " + max); return; }
+        String k = "rg." + id + ".";
+        pl.data.set(k + "owner", me);
+        pl.data.set(k + "world", l1.getWorld().getName());
+        pl.data.set(k + "x1", x1); pl.data.set(k + "x2", x2);
+        pl.data.set(k + "z1", z1); pl.data.set(k + "z2", z2);
+        pl.save();
+        p.sendMessage("§aРегион " + id + " создан: " + blocks + "/" + max);
+        borders(p, id);
     }
     private void menu(Player p, String rg) {
         var m = new SkyForge.Menu("rg", "Приват " + rg);
