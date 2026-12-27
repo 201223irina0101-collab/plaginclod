@@ -291,6 +291,7 @@ public class SkyForge extends JavaPlugin implements Listener {
         if (e.getHand() != EquipmentSlot.HAND) return;
         if (t.equals("shop")) openShop(e.getPlayer());
         else if (t.equals("ah")) openAh(e.getPlayer());
+        else if (t.equals("menu")) features.openGuide(e.getPlayer());
         else if (t.equals("casino1")) openJackpot(e.getPlayer(), 1_000_000);
         else if (t.equals("casino10")) openJackpot(e.getPlayer(), 10_000_000);
         else if (t.equals("buyer")) events.openBuyer(e.getPlayer());
@@ -451,7 +452,7 @@ public class SkyForge extends JavaPlugin implements Listener {
             }
             case "npc" -> {
                 String t = a.length > 0 ? a[0] : "";
-                if (!List.of("shop", "ah", "casino", "killer", "quest", "buyer", "casino1", "casino10").contains(t)) { p.sendMessage("§c/npc shop|ah|casino|killer|quest|buyer|casino1|casino10"); break; }
+                if (!List.of("shop", "ah", "casino", "killer", "quest", "buyer", "casino1", "casino10", "menu").contains(t)) { p.sendMessage("§c/npc shop|ah|casino|killer|quest|buyer|casino1|casino10|menu"); break; }
                 Villager v = p.getWorld().spawn(p.getLocation(), Villager.class);
                 v.setAI(false);
                 v.setRemoveWhenFarAway(false);

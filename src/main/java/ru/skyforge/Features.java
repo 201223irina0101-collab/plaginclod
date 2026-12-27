@@ -30,8 +30,15 @@ class Features implements Listener {
         String arg = a.length > 0 ? a[0].toLowerCase() : "";
         switch (c) {
             case "setwarp", "delwarp", "warp", "warps" -> warp(p, c, arg, admin);
+            case "menu" -> guide(p);
             case "holo" -> {
-                String text = ChatColor.translateAlternateColorCodes('&', String.join(" ", a)).replace("|", "\n");
+                String preset = switch (arg) {
+                    case "donate" -> "&6&lДОНАТЫ|&aVillager &7· &eTITAN &7· &bKnight|&cKiller &7· &6MAGISTER &7· &4IMPERATOR &7· &dDRAGON|&fПодробнее: &e/donate";
+                    case "rules" -> "&c&lПРАВИЛА|&fБез читов и багов|&fБез оскорблений и спама|&fКнига правил: &e/pravila";
+                    case "start" -> "&a&lДОБРО ПОЖАЛОВАТЬ|&fМеню новичка: &e/menu|&fНабор: &e/kit player|&fСлучайное место: &e/rtp";
+                    default -> null;
+                };
+                String text = preset != null && a.length == 1 ? ChatColor.translateAlternateColorCodes('&', preset).replace("|", "\n") : ChatColor.translateAlternateColorCodes('&', String.join(" ", a)).replace("|", "\n");
                 if (!admin || text.isBlank()) { p.sendMessage("§cАдмин: /holo <текст>, новая строка через |"); return true; }
                 p.getWorld().spawn(p.getLocation().add(0, 2, 0), TextDisplay.class, d -> {
                     d.setText(text);
@@ -91,6 +98,44 @@ class Features implements Listener {
         set(k + ".loc", p.getLocation());
         p.sendMessage("§aВарп " + name + " создан");
     }
+
+    // Меню новичка
+    private void guide(Player p) {
+        var m = new SkyForge.Menu("guide", "Меню игрока");
+        int r = pl.data.getInt("rank." + p.getUniqueId());
+        m.inv.setItem(10, icon(Material.WRITTEN_BOOK, "§cПравила", "§7Нажми, чтобы получить книгу"));
+        m.inv.setItem(12, icon(Material.COMPASS, "§aОбучение", "§f1. Возьми набор: /kit player", "§f2. Улети от спавна: /rtp",
+            "§f3. Добудь дерево и камень", "§f4. Построй дом: /sethome home", "§f5. Сделай приват", "§f6. Выполняй квесты: /quest", "§f7. Продавай ресурсы: /sell"));
+        m.inv.setItem(14, icon(Material.GOLDEN_SHOVEL, "§6Как сделать приват", "§f1. /rgg — получи лопату", "§f2. ЛКМ по одному углу",
+            "§f3. ПКМ по другому углу", "§f4. /rg claim имя", "§fДруг: /rg add ник", "§fПроверка: /rg info"));
+        m.inv.setItem(16, icon(Material.NETHERITE_INGOT, "§dДонаты", "§7Нажми, чтобы открыть"));
+        m.inv.setItem(28, icon(Material.ENDER_PEARL, "§bПеремещение", "§f/spawn, /rtp", "§f/sethome имя, /home имя", "§f/tpa ник, /tpaccept, /tpdeny", "§f/warps, /warp имя"));
+        m.inv.setItem(30, icon(Material.EMERALD, "§aДеньги", "§f/balance, /pay ник сумма", "§f/shop, /sell", "§f/ah, /ah sell цена", "§f/casino ставка, /bounty"));
+        m.inv.setItem(32, icon(Material.SHIELD, "§eКланы и квесты", "§f/clan create имя", "§f/clan invite ник, /clan accept", "§f/quest, /case"));
+        List<String> own = new ArrayList<>(List.of("§f/kit player"));
+        String[][] extra = {{}, {"/kit villager"}, {"/kit titan", "/feed"}, {"/kit knight", "/ignore", "/clear"},
+            {"/kit killer", "/repair", "/near", "/time"}, {"/kit magister", "/nick", "/repair all", "/heal", "/tptoggle", "/invsee"},
+            {"/kit imperator", "/lightning", "/fly", "/setwarp", "/quest skip"}, {"/kit dragon", "/grant"}};
+        for (int i = 1; i <= r; i++) for (String c : extra[i]) own.add("§f" + c);
+        m.inv.setItem(34, icon(Material.NETHER_STAR, "§6Команды твоего доната: " + SkyForge.RANKS[r], own.toArray(new String[0])));
+        p.openInventory(m.inv);
+    }
+    private org.bukkit.inventory.ItemStack icon(Material type, String name, String... lore) {
+        var i = new org.bukkit.inventory.ItemStack(type);
+        var meta = i.getItemMeta();
+        meta.setDisplayName(name);
+        meta.setLore(List.of(lore));
+        i.setItemMeta(meta);
+        return i;
+    }
+    @EventHandler public void guideClick(org.bukkit.event.inventory.InventoryClickEvent e) {
+        if (!(e.getInventory().getHolder() instanceof SkyForge.Menu m) || !m.type.equals("guide")) return;
+        e.setCancelled(true);
+        Player p = (Player) e.getWhoClicked();
+        String command = e.getRawSlot() == 10 ? "pravila" : e.getRawSlot() == 16 ? "donate" : null;
+        if (command != null) Bukkit.getScheduler().runTask(pl, () -> p.performCommand(command));
+    }
+    void openGuide(Player p) { guide(p); }
 
     // Топы
     private boolean isAdmin(OfflinePlayer o) { return o.isOp() || pl.data.getBoolean("admin." + o.getUniqueId()); }
