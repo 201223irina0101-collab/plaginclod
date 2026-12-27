@@ -218,7 +218,7 @@ class Extras implements Listener {
         List<String> mine = keys("rg").stream().filter(i -> me.equals(pl.data.getString("rg." + i + ".owner"))).toList();
         if (sub.equals("list")) { p.sendMessage("§eТвои регионы: " + mine); return; }
         String id = a.length > 1 ? a[1].toLowerCase() : "";
-        if (!id.matches("[a-zа-я0-9_]{1,16}")) { p.sendMessage("§c/rg claim|delete <имя>, /rg add <имя> <ник>, /rg list"); return; }
+        if (!id.matches("[a-zа-я0-9_]{1,16}")) { p.sendMessage("§c/rg claim|delete <имя>, /rg add <имя> <ник>, /rg list, /rg info"); return; }
         if (sub.equals("delete") && mine.contains(id)) { set("rg." + id, null); p.sendMessage("§aУдалён"); }
         else if (sub.equals("add") && mine.contains(id) && a.length > 2 && Bukkit.getPlayerExact(a[2]) != null) {
             List<String> m = pl.data.getStringList("rg." + id + ".members");
