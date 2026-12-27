@@ -129,19 +129,17 @@ class Extras implements Listener {
             String rg = a.length > 1 ? a[1].toLowerCase() : regionAt(p.getLocation());
             var s = rg == null ? null : pl.data.getConfigurationSection("rg." + rg);
             if (s == null) { p.sendMessage("§cВстань в регион или напиши /rg info <имя>"); return; }
-            int dx = s.getInt("x2") - s.getInt("x1") + 1, dy = s.getInt("y2") - s.getInt("y1") + 1, dz = s.getInt("z2") - s.getInt("z1") + 1;
-            World w = Bukkit.getWorld(s.getString("world"));
-            int blocks = 0;
-            if (w != null) for (int x = s.getInt("x1"); x <= s.getInt("x2"); x++)
-                for (int y = s.getInt("y1"); y <= s.getInt("y2"); y++)
-                    for (int z = s.getInt("z1"); z <= s.getInt("z2"); z++)
-                        if (!w.getBlockAt(x, y, z).getType().isAir()) blocks++;
-            p.sendMessage("§6Регион " + rg + "\n§fВладелец: §e" + Bukkit.getOfflinePlayer(UUID.fromString(s.getString("owner"))).getName()
-                + "\n§fРазмер: §e" + dx + " x " + dy + " x " + dz + " (ширина, высота, длина)"
-                + "\n§fБлоков без воздуха: §e" + blocks
-                + "\n§fОт: §7" + s.getInt("x1") + " " + s.getInt("y1") + " " + s.getInt("z1")
-                + " §fдо: §7" + s.getInt("x2") + " " + s.getInt("y2") + " " + s.getInt("z2")
-                + "\n§fУчастников: §e" + s.getStringList("members").size());
+            UUID ownerId = UUID.fromString(s.getString("owner"));
+            List<String> members = s.getStringList("members").stream()
+                .map(m -> Bukkit.getOfflinePlayer(UUID.fromString(m)).getName()).toList();
+            p.sendMessage("§e------------ §fRegion Info §e------------");
+            p.sendMessage("§9Region: §e" + rg + " §7(type=cuboid, priority=0)");
+            p.sendMessage("§9Flags: §c(none)");
+            row(p, "§9Owners: §e" + Bukkit.getOfflinePlayer(ownerId).getName(), rg);
+            row(p, "§9Members: " + (members.isEmpty() ? "§c(none)" : "§e" + String.join(", ", members)), rg);
+            p.sendMessage("§9Size: §e" + (s.getInt("x2") - s.getInt("x1") + 1) + " x " + (s.getInt("y2") - s.getInt("y1") + 1) + " x " + (s.getInt("z2") - s.getInt("z1") + 1));
+            p.sendMessage("§9Bounds: §e(" + s.getInt("x1") + ", " + s.getInt("y1") + ", " + s.getInt("z1") + ") -> ("
+                + s.getInt("x2") + ", " + s.getInt("y2") + ", " + s.getInt("z2") + ")");
             return;
         }
         String id = a.length > 1 ? a[1].toLowerCase() : "";
@@ -207,6 +205,13 @@ class Extras implements Listener {
         return id == null || p.hasPermission("skyforge.admin")
             || p.getUniqueId().toString().equals(pl.data.getString("rg." + id + ".owner"))
             || pl.data.getStringList("rg." + id + ".members").contains(p.getUniqueId().toString());
+    }
+    private void row(Player p, String text, String rg) {
+        var line = new net.md_5.bungee.api.chat.TextComponent(net.md_5.bungee.api.chat.TextComponent.fromLegacyText(text));
+        var add = new net.md_5.bungee.api.chat.TextComponent(" [Add]");
+        add.setColor(net.md_5.bungee.api.ChatColor.GREEN);
+        add.setClickEvent(new net.md_5.bungee.api.chat.ClickEvent(net.md_5.bungee.api.chat.ClickEvent.Action.SUGGEST_COMMAND, "/rg add " + rg + " "));
+        p.spigot().sendMessage(line, add);
     }
     private void region(Player p, String sub, String[] a) {
         String me = p.getUniqueId().toString();
