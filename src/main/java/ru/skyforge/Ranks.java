@@ -116,6 +116,16 @@ class Ranks implements Listener {
                     Bukkit.broadcastMessage("§6" + p.getName() + " выдал " + SkyForge.RANKS[r] + " игроку " + t.getName());
                 }
             }
+            case "invsee" -> {
+                if (!need(p, 5)) return true;
+                if (t == null || t == p) { p.sendMessage("§c/invsee <ник>"); return true; }
+                if (!admin && t.hasPermission("skyforge.admin")) { p.sendMessage("§cИнвентарь админа смотреть нельзя"); return true; }
+                if (admin) { p.openInventory(t.getInventory()); return true; }
+                var m = new SkyForge.Menu("invsee", "Инвентарь " + t.getName());
+                ItemStack[] items = t.getInventory().getContents();
+                for (int i = 0; i < items.length && i < 54; i++) if (items[i] != null) m.inv.setItem(i, items[i].clone());
+                p.openInventory(m.inv);
+            }
             case "pravila" -> p.getInventory().addItem(book());
             case "mute", "ban", "unmute", "unban" -> punish(p, c, a, admin);
             default -> { return false; }

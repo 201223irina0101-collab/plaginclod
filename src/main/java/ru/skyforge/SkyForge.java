@@ -197,7 +197,7 @@ public class SkyForge extends JavaPlugin implements Listener {
         "§e[TITAN] §f/kit titan, /feed. Лоты 7, приваты 4, дома 4",
         "§b[Knight] §f/kit knight, /ignore, /clear. Лоты 9, приваты 8, дома 6",
         "§c[Killer] §f/kit killer, /repair, /near, /time. Лоты 14, приваты 16, дома 12",
-        "§6[MAGISTER] §f/kit magister, /nick, /repair all, /heal, /tptoggle. Лоты 22, приваты 48, дома 32",
+        "§6[MAGISTER] §f/kit magister, /nick, /repair all, /heal, /tptoggle, /invsee. Лоты 22, приваты 48, дома 32",
         "§4[IMPERATOR] §f/kit imperator, /lightning, /fly. Лоты 36, приваты 60, дома 48",
         "§d[DRAGON] §f/kit dragon, /grant. Лоты 80, приваты 120, дома 100"};
     private ItemStack donateItem(int r, boolean own) {

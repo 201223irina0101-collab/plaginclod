@@ -74,3 +74,4 @@ commands:
   holo: {}
   delholo: {}
   delmine: {}
+  invsee: {}
