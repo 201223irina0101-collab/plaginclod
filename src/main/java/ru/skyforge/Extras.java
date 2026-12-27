@@ -20,7 +20,17 @@ class Extras implements Listener {
     private final SkyForge pl;
     final Map<UUID, Location> pos1 = new HashMap<>(), pos2 = new HashMap<>();
 
-    Extras(SkyForge pl) { this.pl = pl; }
+    Extras(SkyForge pl) {
+        this.pl = pl;
+        for (String id : keys("quests")) {
+            String k = "quests." + id + ".";
+            if ("ELDER_GUARDIAN".equals(pl.data.getString(k + "target")) && pl.data.getInt(k + "count") == 3) {
+                pl.data.set(k + "type", "bring");
+                pl.data.set(k + "target", "COBBLESTONE");
+                set(k + "count", 3000);
+            }
+        }
+    }
 
     long kantik(UUID u) { return pl.data.getLong("kantik." + u); }
     private void set(String k, Object v) { pl.data.set(k, v); pl.save(); }
@@ -424,20 +434,54 @@ class Extras implements Listener {
         if (e.getRawSlot() != 22 || e.getClick() != ClickType.LEFT) return;
         Player p = (Player) e.getWhoClicked();
         openCase(p);
-        Bukkit.getScheduler().runTask(pl, () -> caseMenu(p));
     }
+    private final Set<UUID> spinning = new HashSet<>();
     private void openCase(Player p) {
-        int n = pl.data.getInt("keys." + p.getUniqueId());
-        if (n < 1) { p.sendMessage("§cНет кейсов: /dshop case или пройди квесты"); return; }
-        set("keys." + p.getUniqueId(), n - 1);
+        UUID u = p.getUniqueId();
+        int n = pl.data.getInt("keys." + u);
+        if (spinning.contains(u)) return;
+        if (n < 1) { p.sendMessage("§cНет кейсов: /dshop case"); return; }
+        set("keys." + u, n - 1);
+        spinning.add(u);
+        List<Integer> strip = new ArrayList<>();
+        for (int i = 0; i < 34; i++) strip.add(randomRank());
+        int win = strip.get(29);
+        var m = new SkyForge.Menu("spin", "Открытие кейса...");
+        ItemStack arrow = button(Material.GLOWSTONE, "§e▼ Твой приз ▼");
+        m.inv.setItem(13, arrow);
+        m.inv.setItem(31, button(Material.GLOWSTONE, "§e▲ Твой приз ▲"));
+        p.openInventory(m.inv);
+        long delay = 0;
+        for (int step = 0; step <= 25; step++) {
+            int from = step;
+            delay += 1 + step * step / 80;
+            Bukkit.getScheduler().runTaskLater(pl, () -> {
+                for (int slot = 0; slot < 9; slot++) m.inv.setItem(18 + slot, rankIcon(strip.get(from + slot)));
+                p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.4f);
+            }, delay);
+        }
+        Bukkit.getScheduler().runTaskLater(pl, () -> {
+            spinning.remove(u);
+            p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
+            p.sendMessage("§dВыпал " + SkyForge.RANKS[win]);
+            if (win > pl.data.getInt("rank." + u)) {
+                set("rank." + u, win);
+                if (p.isOnline()) { pl.prefix(p); p.sendMessage("§6Твой донат: " + SkyForge.RANKS[win]); }
+            } else {
+                set("kantik." + u, kantik(u) + 10);
+                p.sendMessage("§7Такой или лучше уже есть: +10 кантиков");
+            }
+        }, delay + 10);
+    }
+    private int randomRank() {
         int roll = ThreadLocalRandom.current().nextInt(Arrays.stream(WEIGHTS).sum()), r = 0;
         while (roll >= 0) roll -= WEIGHTS[++r];
-        p.sendMessage("§dВыпал " + SkyForge.RANKS[r]);
-        if (r > pl.data.getInt("rank." + p.getUniqueId())) setRank(p, r);
-        else {
-            set("kantik." + p.getUniqueId(), kantik(p.getUniqueId()) + 10);
-            p.sendMessage("§7Такой или лучше уже есть: +10 кантиков");
-        }
+        return r;
+    }
+    private ItemStack rankIcon(int r) {
+        Material[] icons = {Material.LEATHER_CHESTPLATE, Material.EMERALD, Material.GOLD_INGOT, Material.IRON_SWORD,
+            Material.DIAMOND_SWORD, Material.ENCHANTED_BOOK, Material.NETHERITE_INGOT, Material.DRAGON_HEAD};
+        return button(icons[r], SkyForge.COLORS[r] + SkyForge.RANKS[r].toUpperCase());
     }
 
     // Киллер: награды за голову
@@ -483,11 +527,26 @@ class Extras implements Listener {
         return quests().stream().filter(i -> i > done).findFirst().orElse(0);
     }
     private void quest(Player p, String sub, String[] a, boolean admin) {
-        if (admin && sub.equals("add") && a.length == 4) {
+        if (admin && sub.equals("fill")) {
+            if (a.length < 2 || !a[1].equals("confirm")) { p.sendMessage("§cСтарые квесты и прогресс удалятся. Напиши /quest fill confirm"); return; }
+            pl.data.set("quests", null);
+            pl.data.set("done", null);
+            pl.data.set("prog", null);
+            int id = 0;
+            for (String line : "b OAK_LOG 16,c CRAFTING_TABLE 1,c WOODEN_PICKAXE 1,b STONE 32,c STONE_PICKAXE 1,c FURNACE 1,c TORCH 16,k CHICKEN 5,c BREAD 8,b OAK_LOG 64,b COAL_ORE 16,k COW 10,k PIG 10,b WHEAT 32,c IRON_PICKAXE 1,k ZOMBIE 15,c SHIELD 1,g COBBLESTONE 256,b STONE 512,b IRON_ORE 32,c IRON_CHESTPLATE 1,k SKELETON 20,k SPIDER 20,c BUCKET 3,b SAND 128,k CREEPER 15,g OAK_LOG 256,b DEEPSLATE_DIAMOND_ORE 10,c DIAMOND_PICKAXE 1,c ENCHANTING_TABLE 1,b OBSIDIAN 20,k ENDERMAN 15,k WITCH 5,k BLAZE 20,k GHAST 5,g COBBLESTONE 2000,k WITHER_SKELETON 30,b ANCIENT_DEBRIS 8,c NETHERITE_INGOT 1,k PIGLIN_BRUTE 5,k ENDERMAN 100,k ELDER_GUARDIAN 1,k WITHER 1,c BEACON 1,g IRON_INGOT 512,g COBBLESTONE 3000,k RAVAGER 3,k SHULKER 20,k WITHER 3,g DIAMOND 128,g COBBLESTONE 10000,k WARDEN 1,g NETHERITE_INGOT 8,k ENDER_DRAGON 1".split(",")) {
+                String[] q = line.split(" ");
+                String k = "quests." + (++id) + ".";
+                pl.data.set(k + "type", q[0].equals("b") ? "break" : q[0].equals("c") ? "craft" : q[0].equals("k") ? "kill" : "bring");
+                pl.data.set(k + "target", q[1]);
+                pl.data.set(k + "count", Integer.parseInt(q[2]));
+            }
+            set("quests.54.bonus", true);
+            p.sendMessage("§aСоздано 54 квеста. Награды: /quest set <номер> inv");
+        } else if (admin && sub.equals("add") && a.length == 4) {
             String type = a[1].toLowerCase(), target = a[2].toUpperCase();
             long n = SkyForge.num(a[3]);
             boolean ok = type.equals("kill") ? Arrays.stream(EntityType.values()).anyMatch(t -> t.name().equals(target))
-                : (type.equals("craft") || type.equals("break")) && Material.matchMaterial(target) != null;
+                : (type.equals("craft") || type.equals("break") || type.equals("bring")) && Material.matchMaterial(target) != null;
             if (!ok || n < 0) { p.sendMessage("§c/quest add craft|kill|break <ID> <число>"); return; }
             List<Integer> all = quests();
             int id = all.isEmpty() ? 1 : all.get(all.size() - 1) + 1;
@@ -527,15 +586,41 @@ class Extras implements Listener {
             var meta = item.getItemMeta();
             meta.setDisplayName("§eКвест " + id + (done ? " §a(выполнен)" : locked ? " §c(закрыт)" : ""));
             List<String> lore = new ArrayList<>();
-            lore.add("§f" + (type.equals("kill") ? "Убить " : type.equals("craft") ? "Скрафтить " : "Сломать ") + target);
+            lore.add("§f" + (type.equals("kill") ? "Убить " : type.equals("craft") ? "Скрафтить " : type.equals("bring") ? "Принести (нажми) " : "Сломать ") + target);
             lore.add("§7Прогресс: " + (done ? pl.data.getInt(k + "count") : pl.data.getInt("prog." + p.getUniqueId() + "." + id)) + "/" + pl.data.getInt(k + "count"));
             for (Object o : pl.data.getList(k + "reward", List.of()))
                 if (o instanceof ItemStack r && lore.size() < 12) lore.add("§aНаграда: " + r.getType() + " x" + r.getAmount());
+            if (pl.data.getBoolean(k + "bonus")) { lore.add("§dБонус: 1 донат-кейс"); lore.add("§bБонус: 50 кантиков"); }
             meta.setLore(lore);
             item.setItemMeta(meta);
             m.inv.setItem(slot++, item);
         }
         p.openInventory(m.inv);
+    }
+    @EventHandler public void handIn(InventoryClickEvent e) {
+        if (!(e.getInventory().getHolder() instanceof SkyForge.Menu m) || !m.type.equals("quest")) return;
+        e.setCancelled(true);
+        Player p = (Player) e.getWhoClicked();
+        List<Integer> all = quests();
+        int slot = e.getRawSlot(), id = current(p);
+        if (id == 0 || slot < 0 || slot >= all.size() || all.get(slot) != id) return;
+        String k = "quests." + id + ".";
+        if (!"bring".equals(pl.data.getString(k + "type"))) return;
+        String target = pl.data.getString(k + "target");
+        int left = pl.data.getInt(k + "count") - pl.data.getInt("prog." + p.getUniqueId() + "." + id), taken = 0;
+        var inv = p.getInventory();
+        ItemStack[] items = inv.getStorageContents();
+        for (int i = 0; i < items.length && taken < left; i++) {
+            ItemStack it = items[i];
+            if (it == null || it.hasItemMeta() || !it.getType().name().equals(target)) continue;
+            int n = Math.min(it.getAmount(), left - taken);
+            taken += n;
+            if (n == it.getAmount()) inv.setItem(i, null); else it.setAmount(it.getAmount() - n);
+        }
+        if (taken == 0) { p.sendMessage("§cВ инвентаре нет " + target); return; }
+        p.sendMessage("§aСдано: " + taken);
+        progress(p, "bring", target, taken);
+        Bukkit.getScheduler().runTask(pl, () -> show(p));
     }
     private void progress(Player p, String type, String target, int amount) {
         int id = current(p);
@@ -545,11 +630,14 @@ class Extras implements Listener {
         int now = pl.data.getInt(pk) + amount;
         set(pk, now);
         if (now < pl.data.getInt(k + "count")) return;
-        boolean last = id == quests().get(quests().size() - 1);
         set("done." + p.getUniqueId(), id);
         for (Object o : pl.data.getList(k + "reward", List.of())) if (o instanceof ItemStack i) pl.give(p, i.clone());
-        if (last) set("keys." + p.getUniqueId(), pl.data.getInt("keys." + p.getUniqueId()) + 1);
-        p.sendMessage("§aКвест выполнен!" + (last ? " Ты получил 1 кейс" : ""));
+        p.sendMessage("§aКвест выполнен!");
+        if (pl.data.getBoolean(k + "bonus")) {
+            set("keys." + p.getUniqueId(), pl.data.getInt("keys." + p.getUniqueId()) + 1);
+            set("kantik." + p.getUniqueId(), kantik(p.getUniqueId()) + 50);
+            p.sendMessage("§dВсе квесты пройдены! +1 кейс и +50 кантиков");
+        }
     }
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true) public void questBreak(BlockBreakEvent e) {
         progress(e.getPlayer(), "break", e.getBlock().getType().name(), 1);
