@@ -129,6 +129,8 @@ class Extras implements Listener {
             String rg = a.length > 1 ? a[1].toLowerCase() : regionAt(p.getLocation());
             var s = rg == null ? null : pl.data.getConfigurationSection("rg." + rg);
             if (s == null) { p.sendMessage("§cВстань в регион или напиши /rg info <имя>"); return; }
+            World world = Bukkit.getWorld(s.getString("world"));
+            int low = world == null ? -64 : world.getMinHeight(), high = world == null ? 319 : world.getMaxHeight() - 1;
             UUID ownerId = UUID.fromString(s.getString("owner"));
             List<String> members = s.getStringList("members").stream()
                 .map(m -> Bukkit.getOfflinePlayer(UUID.fromString(m)).getName()).toList();
@@ -137,9 +139,9 @@ class Extras implements Listener {
             p.sendMessage("§9Flags: §c(none)");
             row(p, "§9Owners: §e" + Bukkit.getOfflinePlayer(ownerId).getName(), rg);
             row(p, "§9Members: " + (members.isEmpty() ? "§c(none)" : "§e" + String.join(", ", members)), rg);
-            p.sendMessage("§9Size: §e" + (s.getInt("x2") - s.getInt("x1") + 1) + " x " + (s.getInt("y2") - s.getInt("y1") + 1) + " x " + (s.getInt("z2") - s.getInt("z1") + 1));
-            p.sendMessage("§9Bounds: §e(" + s.getInt("x1") + ", " + s.getInt("y1") + ", " + s.getInt("z1") + ") -> ("
-                + s.getInt("x2") + ", " + s.getInt("y2") + ", " + s.getInt("z2") + ")");
+            p.sendMessage("§9Size: §e" + (s.getInt("x2") - s.getInt("x1") + 1) + " x " + (s.getInt("z2") - s.getInt("z1") + 1) + " (на всю высоту)");
+            p.sendMessage("§9Bounds: §e(" + s.getInt("x1") + ", " + low + ", " + s.getInt("z1") + ") -> ("
+                + s.getInt("x2") + ", " + high + ", " + s.getInt("z2") + ")");
             return;
         }
         String id = a.length > 1 ? a[1].toLowerCase() : "";
@@ -194,7 +196,6 @@ class Extras implements Listener {
             var s = pl.data.getConfigurationSection("rg." + id);
             if (s.getString("world").equals(l.getWorld().getName())
                 && l.getBlockX() >= s.getInt("x1") && l.getBlockX() <= s.getInt("x2")
-                && l.getBlockY() >= s.getInt("y1") && l.getBlockY() <= s.getInt("y2")
                 && l.getBlockZ() >= s.getInt("z1") && l.getBlockZ() <= s.getInt("z2")) return id;
         }
         return null;
@@ -237,8 +238,7 @@ class Extras implements Listener {
             if (dx > 300 || dz > 300 || dx * dz * (y2 - y1 + 1) > 500_000) { p.sendMessage("§cСлишком большое выделение"); return; }
             for (String other : keys("rg")) {
                 var s = pl.data.getConfigurationSection("rg." + other);
-                if (s.getString("world").equals(l1.getWorld().getName()) && x1 <= s.getInt("x2") && x2 >= s.getInt("x1")
-                    && y1 <= s.getInt("y2") && y2 >= s.getInt("y1") && z1 <= s.getInt("z2") && z2 >= s.getInt("z1")) {
+                if (s.getString("world").equals(l1.getWorld().getName()) && x1 <= s.getInt("x2") && x2 >= s.getInt("x1") && z1 <= s.getInt("z2") && z2 >= s.getInt("z1")) {
                     p.sendMessage("§cПересекается с чужим или твоим регионом"); return;
                 }
             }
